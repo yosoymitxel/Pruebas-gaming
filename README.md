@@ -1,40 +1,30 @@
-# Pruebas-gaming — marco para hacer juegos web
+# Pruebas-gaming
 
-Un sitio con juegos web (Vite + Three.js + Preact) y el marco para crear juegos nuevos rápido y con la misma
-calidad: una plantilla que ya funciona, un generador, reglas cortas y comprobaciones automáticas.
+Mis juegos web en Three.js y Preact, y la plantilla con la que arranco cada uno.
 
-## Crear un juego (3 pasos)
+**[Ver los juegos](https://yosoymitxel.github.io/Pruebas-gaming/)** · [Jugar Terrario de isópodos](https://yosoymitxel.github.io/Pruebas-gaming/games/terrario-isopodos/)
 
-```sh
-node scripts/new-game.mjs mi-juego "Mi juego"     # copia games/_plantilla y lo añade al catálogo
-cd games/mi-juego && npm install && npm test      # la plantilla ya pasa sus pruebas
-npx vite                                          # ya se juega: menú, partida, pausa, filtros, guardado
+![Menú de Terrario de isópodos](https://raw.githubusercontent.com/yosoymitxel/yosoymitxel/main/capturas/terrario.webp)
+
+## Crear un juego
+
+```bash
+git clone --depth 1 https://github.com/yosoymitxel/Pruebas-gaming
+cd Pruebas-gaming
+node scripts/new-game.mjs mi-juego "Mi juego"
+cd games/mi-juego
+npm install
+npx vite
 ```
 
-Luego se sustituye la partida de ejemplo por la mecánica real siguiendo [framework/README.md](framework/README.md).
+Arranca con menú, partida, pausa y guardado. `npm test` corre sus pruebas. Después reemplazás la partida de ejemplo por la tuya siguiendo [framework/README.md](framework/README.md).
 
-## Qué hay
+## Qué hay en cada carpeta
 
-| Ruta | Para qué |
+| Ruta | Qué es |
 |---|---|
-| `framework/README.md` | El método: estructura de un juego, sistemas base, cómo añadir contenido, cómo probar. |
-| `framework/QUALITY-GATES.md` | Las cuatro puertas que un cambio pasa antes de darse por hecho. |
-| `docs/CATALOGO.md` | Skills, librerías y referencias, ordenadas por necesidad. |
-| `games/_plantilla/` | Juego mínimo completo: la base de cada juego nuevo. |
-| `games/<id>/` | Cada juego, autónomo (código, arte, pruebas y docs propios). |
-| `games/catalog.json` | Lo que publica la portada (`index.html`). |
-| `scripts/` | Generador de juegos y mantenimiento de skills. |
-| `.agents/skills/` | Skills locales del marco (orquestador y esqueleto). |
-
-## Enlaces directos
-
-| | Jugar | Código |
-|---|---|---|
-| Portada | [https://yosoymitxel.github.io/Pruebas-gaming/](https://yosoymitxel.github.io/Pruebas-gaming/) | [index.html](index.html) |
-| Terrario de isópodos | [Jugar](https://yosoymitxel.github.io/Pruebas-gaming/games/terrario-isopodos/) | [games/terrario-isopodos](games/terrario-isopodos/README.md) |
-| Plantilla | se prueba en local (`npx vite`) | [games/_plantilla](games/_plantilla/README.md) |
-
-Otros: [Actions](https://github.com/yosoymitxel/Pruebas-gaming/actions) · [Pull requests](https://github.com/yosoymitxel/Pruebas-gaming/pulls) ·
-[Método](framework/README.md) · [Puertas de calidad](framework/QUALITY-GATES.md) · [Catálogo de referencias](docs/CATALOGO.md)
-
-Todos los juegos con su enlace: [games/README.md](games/README.md). GitHub Pages construye cada juego del catálogo y publica el sitio desde `main`.
+| `games/` | Cada juego, con su código, arte y pruebas |
+| `games/_plantilla/` | El juego mínimo del que salen los demás |
+| `games/catalog.json` | Los juegos que muestra la portada |
+| `framework/` | El método y las [comprobaciones](framework/QUALITY-GATES.md) antes de dar algo por terminado |
+| `docs/CATALOGO.md` | Librerías y referencias por necesidad |
