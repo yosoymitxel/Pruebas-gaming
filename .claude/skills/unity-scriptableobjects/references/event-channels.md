@@ -1,4 +1,4 @@
-# Event channels & runtime sets (Unity 6.3 LTS ScriptableObjects)
+# Event channels & runtime sets (Unity 6.7 and 6.3 LTS ScriptableObjects)
 
 Depth for `unity-scriptableobjects`: two decoupling patterns that are the main reason teams
 adopt SO architecture. Verified against the Unity Manual ScriptableObject docs; the design is
@@ -62,6 +62,8 @@ new reaction is an Inspector change, not a code change.
 For events that carry data, make a generic base or a concrete typed channel:
 
 ```csharp
+using UnityEngine;
+
 [CreateAssetMenu(menuName = "Game/Events/Int Event")]
 public class IntEvent : ScriptableObject
 {
@@ -79,6 +81,9 @@ Instead of `FindObjectsByType` (or the obsolete `FindObjectsOfType`) every frame
 and remove on disable. Systems (AI targeting, minimap) read the set.
 
 ```csharp
+using System.Collections.Generic;
+using UnityEngine;
+
 [CreateAssetMenu(menuName = "Game/Runtime Set/Enemy Set")]
 public class EnemyRuntimeSet : ScriptableObject
 {
@@ -89,6 +94,8 @@ public class EnemyRuntimeSet : ScriptableObject
 ```
 
 ```csharp
+using UnityEngine;
+
 public class Enemy : MonoBehaviour
 {
     [SerializeField] private EnemyRuntimeSet set;

@@ -28,7 +28,7 @@ bundle.
 
 1. **Inventory first.** List every player or `AudioSource` and the bus or mixer group it
    outputs to; anything on Master or with no group bypasses the sliders.
-2. **Lay out buses**: `Master ← Music ← MusicDuck`, `SFX`, `Ambience`, `UI`, `Voice`. Sliders map
+2. **Lay out buses**: `Master ← MusicDuck ← Music`, `SFX`, `Ambience`, `UI`, `Voice`. Sliders map
    to bus gain; nobody sets per-clip volumes by hand.
 3. **Map sliders to decibels**: square the 0..1 slider, convert with `linear_to_db`, mute at 0.
 4. **Set headroom and a loudness target**: true peak at or below -1 dBTP; integrated loudness
@@ -38,14 +38,24 @@ bundle.
 6. **Make music adaptive**: vertical layers for intensity, horizontal segments switched on bar
    lines for state changes, stingers for one-off events (see the reference).
 7. **Vary repeated SFX** with sample pools and small pitch and volume offsets.
-8. **Measure, then listen.** Capture a representative 2-5 minute session and meter it:
-   - Godot: `xvfb-run -a godot --path . --write-movie capture.avi --fixed-fps 60 --quit-after 9000`
-     (needs a renderer; Movie Maker crashes under `--headless`). Other engines: ask the user to
-     record the game's output to a WAV and share the path.
+8. **Measure and listen where possible.** For a mix review, capture a representative
+   2–5 minute session or a complete shorter run with the available tools.
+   - In Godot with a renderer, try
+     `xvfb-run -a godot --path . --write-movie capture.avi --fixed-fps 60 --quit-after 9000`.
+     Avoid `--headless` for this capture on 4.7.2 (see Version notes).
    - `ffmpeg -hide_banner -nostats -i capture.avi -vn -af ebur128=peak=true:framelog=quiet -f null -`
-     prints integrated loudness (`I:`) and true peak (`Peak:`). Compare with step 4.
-   - Then ask the user to listen on headphones and speakers and report whether ducking is
-     audible but not pumping and whether music transitions land on the beat.
+     measures integrated loudness and true peak. Compare with the target in step 4.
+   - Listen to the busiest moment and a quiet transition. Are important cues audible?
+     Does ducking pump? Is the beat continuous? Report anything you couldn't hear or test.
+
+For a small browser game, exercise the first sound through real input. Check for a suspended
+`AudioContext`, silence after tab switching and duplicated playback after restarting. A
+test-only [AnalyserNode](https://developer.mozilla.org/en-US/docs/Web/API/AnalyserNode/getFloatTimeDomainData)
+connected **after** the master gain can check the digital signal during a repeated cue.
+Sample multiple buffers while the cue plays. Expect nonzero samples, silence after muting
+and draining the previous buffer, then nonzero samples after unmuting and triggering again.
+Avoid a second connection to the speakers. This checks the signal path. It cannot tell you
+how a mix sounds on a phone.
 
 ## Patterns
 
@@ -79,7 +89,8 @@ so no category slider or snapshot affects it: route every source.
 
 A compressor on the music bus, keyed by the voice bus, lowers the music while dialogue plays and
 releases afterwards. Starting values: threshold about -30 dB on the voice signal, ratio 4:1 to
-8:1, attack as fast as the effect allows (up to ~10 ms), release 300-500 ms.
+8:1 (about 1.5:1 in Godot, see below), attack as fast as the effect allows (up to ~10 ms),
+release 300-500 ms.
 
 ```gdscript
 # Godot 4.7: AudioEffectCompressor reads its sidechain bus for threshold detection.
@@ -87,7 +98,9 @@ func _ready() -> void:
     var duck := AudioEffectCompressor.new()
     duck.sidechain = &"Voice"      # the bus that triggers the dip
     duck.threshold = -30.0         # dB, range -60..0
-    duck.ratio = 8.0               # range 1..48
+    # Godot cuts 2.08 * (peak - threshold) * (1 - 1 / ratio) dB, twice the usual figure.
+    # Voice peaking at -12 dB: a 12 dB dip at ratio 1.5, but 32 dB at ratio 8.
+    duck.ratio = 1.5               # range 1..48
     duck.attack_us = 2000.0        # MICROseconds, range 20..2000 (2 ms is the maximum)
     duck.release_ms = 400.0        # milliseconds, range 20..2000
     AudioServer.add_bus_effect(AudioServer.get_bus_index(&"Music"), duck)
@@ -195,17 +208,19 @@ for sample-accurate starts.
 
 ## Version notes
 
-Last verified: 2026-11-11.
+Last verified: 2026-11-30.
 
-- Loudness targets: Sony ASWG-R001 (2013), -24 LUFS home and -18 LUFS portable, measured to
-  ITU-R BS.1770; summarised at
-  https://audiomediainternational.com/mobile-loudness-an-adaptive-approach (the original PDF is
-  not publicly hosted by Sony).
+- Loudness targets: Sony ASWG-R001 v1.10 (August 2013), -24 (±2) LKFS home, -18 (±2) LKFS
+  portable and true peak not above -1 dBTP, measured to ITU-R BS.1770. Sony does not host the
+  PDF; a copy is at https://gameaudiopodcast.com/ASWG-R001.pdf, summarised at
+  https://audiomediainternational.com/mobile-loudness-an-adaptive-approach.
 - Godot 4.7: `AudioServer.set_bus_volume_linear`, `AudioEffectCompressor.sidechain`/`attack_us`/
   `release_ms`, `AudioStreamRandomizer`, `AudioStreamSynchronized` (`MAX_STREAMS` = 32),
   `AudioStreamInteractive` with `TRANSITION_FROM_TIME_NEXT_BAR`; `bpm`/`bar_beats` exist on
   `AudioStreamOggVorbis` and `AudioStreamMP3` only (Godot 4.7.2 class reference). Movie Maker
   under `--headless` crashed in a local 4.7.2 test; it worked under `xvfb-run`.
+- Godot compressor dips were measured with steady tones on 4.7.2 and 4.8 on 2026-12-27; the 2.08
+  factor is in `audio_effect_compressor.cpp`.
 - Unity 6.3 LTS: Audio Random Container assigned via `AudioSource.resource`; mixer floor -80 dB;
   `AudioSettings.dspTime` with `AudioSource.PlayScheduled`.
 - ffmpeg `ebur128` filter with `peak=true` reports BS.1770 integrated loudness and true peak

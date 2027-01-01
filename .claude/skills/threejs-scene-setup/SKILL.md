@@ -1,7 +1,7 @@
 ---
 name: threejs-scene-setup
 description: >
-  Sets up and debugs a plain three.js r187 game or 3D scene: import maps, Scene, PerspectiveCamera
+  Sets up and debugs a plain three.js r188 game or 3D scene: import maps, Scene, PerspectiveCamera
   and WebGLRenderer, setAnimationLoop with Timer, resize, OrbitControls and WebGPURenderer. Use on
   "Failed to resolve module specifier three", a black canvas or nothing animating. Not for GLB
   loading (`threejs-gltf-loading`), materials (`threejs-materials-lighting`) or React Three Fiber.
@@ -10,7 +10,7 @@ description: >
 # three.js scene setup
 
 Builds the base every three.js game needs: module loading, the scene, camera and renderer,
-one render loop, resize handling, and a resolution budget. Patterns target **r187**. Read
+one render loop, resize handling, and a resolution budget. Patterns target **r188**. Read
 the installed `three` version first; addons, defaults and deprecations move every release.
 
 ## When to use
@@ -26,7 +26,8 @@ the installed `three` version first; addons, defaults and deprecations move ever
 ## Workflow
 
 1. **Read `three` from `package.json` or the import map.** An existing project keeps its
-   release unless the user asks to upgrade.
+   release unless the user asks to upgrade. Then read the Migration Guide and check the peer
+   range of every package built on three (see [Version notes](#version-notes)).
 2. **Resolve `three` and `three/addons/`** with a bundler or an import map; addons live under
    `three/addons/...`.
 3. **Create the scene, camera and renderer**, with the camera moved back from the origin and
@@ -49,15 +50,17 @@ the installed `three` version first; addons, defaults and deprecations move ever
 <script type="importmap">
 {
   "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+    "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
   }
 }
 </script>
 <script type="module" src="./main.js"></script>
 ```
 
-With Vite or webpack, `npm i three` and the same imports resolve without a map.
+With Vite or webpack, `npm i three` and the same imports resolve without a map. To self-host,
+copy the whole `build/` folder: `three.module.js` imports `three.core.js`, and since r188
+`three.webgpu.js` and `three.tsl.js` import `three.nodes.js`.
 
 ### 2. Scene, camera and renderer
 
@@ -143,52 +146,79 @@ await renderer.init();                  // required before direct render()/compu
 renderer.setAnimationLoop(() => renderer.render(scene, camera));
 ```
 
-Scenes, cameras, built-in `Mesh*Material`s and most addons carry over. Custom GLSL
-(`ShaderMaterial`, `onBeforeCompile`) does not.
+Scenes, cameras, most addons and the built-in `Mesh*Material`s carry over, except
+`MeshDepthMaterial` and `MeshDistanceMaterial`. Custom GLSL (`ShaderMaterial`,
+`RawShaderMaterial`, `onBeforeCompile`) and `EffectComposer` passes do not: port them to TSL
+and `RenderPipeline` (`PostProcessing` before r183), or stay on `WebGLRenderer`.
 
 ## Verify
 
 1. `npm run build` (or `npx tsc --noEmit` with `@types/three` matching the `three` version)
    passes.
-2. Smoke-test in a headless browser. With the dev server running and `window.renderer`
-   exposed (Pattern 2), run `node smoke.mjs <url>` after `npm i -D playwright` and
-   `npx playwright install chromium`. Without browser automation, ask the user to open the
-   page, then report the console output and whether the cube is visible and turning.
+2. Using `WebGLRenderer` in Pattern 2, run `node smoke.mjs <url>` against the dev server
+   after `npm i -D playwright` and `npx playwright install chromium`. Use a disposable
+   session for context loss. Without a browser driver, run the available build and logic
+   checks and identify the unverified rendering steps.
 
 ```js
-// smoke.mjs: fails on page errors; checks that frames are drawn and survive a context loss.
 import { chromium } from 'playwright';
 
-const browser = await chromium.launch();
-const page = await browser.newPage();
+const browser = await chromium.launch({ channel: process.env.PLAYTEST_CHANNEL });
 const errors = [];
-page.on('pageerror', (e) => errors.push(e.message));
-page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-await page.goto(process.argv[2]);
-await page.waitForFunction(() => window.renderer?.info.render.calls > 0, null, { timeout: 15000 });
-const state = await page.evaluate(() => ({
-  drawCalls: window.renderer.info.render.calls,
-  triangles: window.renderer.info.render.triangles,
-  geometries: window.renderer.info.memory.geometries,
-  canvas: [window.renderer.domElement.width, window.renderer.domElement.height],
-}));
-await page.screenshot({ path: 'smoke.png' });
-await page.evaluate(async () => {           // WebGLRenderer only: lose and restore the context
-  if (!window.renderer.forceContextLoss) return;
-  window.renderer.forceContextLoss();
-  await new Promise((r) => setTimeout(r, 200));
-  window.renderer.forceContextRestore();
-  await new Promise((r) => setTimeout(r, 500));
-});
-await page.screenshot({ path: 'smoke-restored.png' });
-await browser.close();
-console.log(JSON.stringify({ ...state, errors }, null, 2));
-process.exit(errors.length ? 1 : 0);
+try {
+  const page = await browser.newPage();
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(process.argv[2]);
+  async function checkFrame(path) {
+    await page.waitForFunction(() => {
+      const r = window.renderer;
+      return r?.info.render.calls > 0 && r.domElement.width && r.domElement.height;
+    }, null, { timeout: 15000 });
+    const first = await page.evaluate(() => window.renderer.info.render.frame);
+    await page.waitForFunction(frame => {
+      const stats = window.renderer.info.render;
+      return stats.frame > frame && stats.calls > 0;
+    }, first, { timeout: 5000 });
+    await page.screenshot({ path });
+  }
+  await checkFrame('smoke.png');
+  await page.evaluate(async () => {
+    const r = window.renderer;
+    const ext = r.getContext().getExtension('WEBGL_lose_context');
+    if (!ext) throw new Error('Cannot test restore on this backend');
+    function once(name) {
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('Missing ' + name)), 5000);
+        r.domElement.addEventListener(name, () => {
+          clearTimeout(timer);
+          resolve();
+        }, { once: true });
+      });
+    }
+    const lost = once('webglcontextlost');
+    ext.loseContext();
+    await lost;
+    const restored = once('webglcontextrestored');
+    // Leave the loss handler before asking the browser to restore.
+    setTimeout(() => ext.restoreContext(), 0);
+    await restored;
+  });
+  await checkFrame('smoke-restored.png');
+  console.log(JSON.stringify({ errors }, null, 2));
+  if (errors.length) process.exitCode = 1;
+} catch (error) {
+  console.error(errors); // include the original page error even on a wait timeout
+  throw error;
+} finally {
+  await browser.close();
+}
 ```
 
-Expect `drawCalls` above 0, a canvas size other than 0 × 0, and no errors. Open both
-screenshots: the second must still show the scene, or something holds GPU objects that the
-restore did not rebuild.
+Inspect both screenshots. The second should still show the scene. An advancing frame
+counter and nonzero draw calls do not prove that textures and effects survived.
+This test expects continuous WebGL animation. For render-on-demand scenes, explicitly
+request a frame after restoration. WebGPU needs a separate device-loss check.
 
 ## Gotchas
 
@@ -201,7 +231,7 @@ restore did not rebuild.
 - **Slow or hot on HiDPI and phones** → a pixel ratio of 2 draws four times the pixels of 1,
   so a cap of 2 does nothing on a 2× screen. Start at 1.25 to 1.5 and offer a resolution
   setting; adaptive resolution is in the reference.
-- **Simulation freezes after the tab returns** → in r186 and r187 a loop timestamp passed to
+- **Simulation freezes after the tab returns** → in r186 to r188 a loop timestamp passed to
   `timer.update(time)` can precede the visibility reset and give a negative delta. Call
   `update()` with no argument and clamp as in Pattern 3.
 - **`THREE.Clock: This module has been deprecated`** → since r183; use `THREE.Timer`.
@@ -212,7 +242,7 @@ restore did not rebuild.
 - **Canvas goes black after a GPU reset or many tabs** → the WebGL context was lost.
   `WebGLRenderer` handles `webglcontextlost` and rebuilds its own state on restore; code that
   keeps raw GL objects or skips the loop while lost does not recover. Test with
-  `forceContextLoss()` / `forceContextRestore()` as in Verify.
+  the `WEBGL_lose_context` extension as in Verify.
 - **`.render() called before the backend is initialized`** (WebGPURenderer) → `await
   renderer.init()` before a direct `render()`/`compute()`, or render only from
   `setAnimationLoop`, which initialises first.
@@ -228,6 +258,7 @@ restore did not rebuild.
 
 ## Related skills
 
+- `web-game-playtest`: exercise controls and inspect screenshots of local builds.
 - `threejs-materials-lighting`: lights, shadows, PBR and environment maps.
 - `threejs-gltf-loading`: loading models and playing their animations.
 - `camera-systems`: follow, orbit and first-person camera design.
@@ -235,13 +266,20 @@ restore did not rebuild.
 
 ## Version notes
 
-Last verified: 2026-11-11 against three r187 (npm `three@0.187.0`, published 2026-10-30;
-`@types/three@0.187.0`).
+Last verified: 2026-12-27 against three r188 (npm `three@0.188.0`, published 2026-12-21;
+`@types/three@0.188.0`). WebGPU ran on a software adapter and on its WebGL 2 fallback, not on a
+real GPU.
 
-- `Timer.update()` is unchanged between r186 and r187, so the negative-delta note holds.
-- The r187 WebGPU examples still map `three` and `three/webgpu` to `build/three.webgpu.js`.
-- Sources: [r187 release notes](https://github.com/mrdoob/three.js/releases/tag/r187),
+- `Timer.update()` is unchanged from r186 to r188, so the negative-delta note holds.
+- Packages checked with r188 on 2026-12-27: `@react-three/fiber` 9.8.2 with
+  `@react-three/drei` 10.7.9 installs and a small scene renders. `postprocessing` 6.39.6, which
+  `@react-three/postprocessing` 3.2.2 needs, requires three below 0.188, so npm refuses the
+  install; keep those projects on r187 until it allows r188.
+- r188 removed several addons (the list is in `threejs-materials-lighting`) and changed how
+  ambient and hemisphere lights look.
+- The r188 WebGPU examples still map `three` and `three/webgpu` to `build/three.webgpu.js`.
+- Sources: [r188 release notes](https://github.com/mrdoob/three.js/releases/tag/r188),
   [Migration Guide](https://github.com/mrdoob/three.js/wiki/Migration-Guide),
-  [r187 Timer.js](https://github.com/mrdoob/three.js/blob/r187/src/core/Timer.js),
-  [r187 responsive rendering manual](https://github.com/mrdoob/three.js/blob/r187/manual/pages/responsive.html),
-  [WebGLRenderer.js context handling](https://github.com/mrdoob/three.js/blob/r187/src/renderers/WebGLRenderer.js).
+  [r188 Timer.js](https://github.com/mrdoob/three.js/blob/r188/src/core/Timer.js),
+  [r188 responsive rendering manual](https://github.com/mrdoob/three.js/blob/r188/manual/pages/responsive.html),
+  [WebGLRenderer.js context handling](https://github.com/mrdoob/three.js/blob/r188/src/renderers/WebGLRenderer.js).

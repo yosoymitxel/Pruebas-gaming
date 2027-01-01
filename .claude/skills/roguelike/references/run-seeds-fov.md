@@ -55,7 +55,7 @@ N-1, so two players on the same seed see the same floors. Do not use a language'
 Properties you want: **symmetric** (if floor tile A sees floor tile B, B sees A), no blind
 corners, and walls that light up as you walk along them. Classic recursive shadowcasting (eight
 octants, tiles shown if they touch the visible slope range) is fast but breaks symmetry.
-*Symmetric shadowcasting* (Albert Ford, 2021) fixes it with one rule: a **floor** tile is
+*Symmetric shadowcasting* (Albert Ford, 2020) fixes it with one rule: a **floor** tile is
 visible only if its **centre** lies inside the visible slope range; a **wall** tile is visible
 if any part of it does.
 
@@ -129,7 +129,8 @@ cheap, low-risk way to identify, or players stop using unknown items at all.
 
 - **Run state** (floor, HP, inventory, seed, RNG states, identification table): exists only
   during the run. For strict permadeath, delete or invalidate the run save as soon as it is
-  loaded, and write it again on save-and-quit. Write it atomically (see `save-systems`).
+  loaded, and write it again on save-and-quit. Write it atomically (see `save-systems`), with
+  64-bit seeds and RNG states as text if the format is JSON.
 - **Profile state** (unlocks, best scores, run history, meta currency, difficulty-ladder
   level): persists across deaths. This is what a roguelite spends on meta-progression.
 - Keep them in separate files so a wiped run never touches the profile.

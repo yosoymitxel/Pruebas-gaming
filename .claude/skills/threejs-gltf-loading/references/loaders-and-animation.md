@@ -1,4 +1,4 @@
-# three.js glTF: loaders, compression & animation detail (r187)
+# three.js glTF: loaders, compression & animation detail (r188)
 
 Depth behind the glTF skill: combining decoders, async loading with progress,
 cloning skinned meshes, and exporter hygiene. Notes call out where older releases
@@ -22,10 +22,10 @@ cover hosting and version matching:
   `examples/jsm/libs/draco/` and `examples/jsm/libs/basis/` from the installed
   `three` into your static assets and call `draco.setDecoderPath('/decoders/draco/')`
   and `ktx2.setTranscoderPath('/decoders/basis/')`. A pinned CDN folder such as
-  `https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/libs/basis/` also works;
+  `https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/libs/basis/` also works;
   on releases before r185 one of these paths is required.
-- The decoder/transcoder files must match your three.js version; a mismatch throws
-  at load time.
+- Serve the decoder/transcoder files from the installed `three` release; copies from
+  an older release can fail at load time.
 - `ktx2.detectSupport(renderer)` requires the renderer to exist first. With
   `WebGPURenderer`, `await renderer.init()` before calling it
   (`detectSupportAsync()` is deprecated since r181).

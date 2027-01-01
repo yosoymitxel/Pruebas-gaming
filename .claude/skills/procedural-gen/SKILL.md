@@ -52,11 +52,12 @@ room_count = rng.randint(5, 12)
 sub = random.Random(rng.getrandbits(64))   # derive a child stream per system or per chunk
 ```
 
-Engine equivalents: Godot 4.7 `var rng := RandomNumberGenerator.new(); rng.seed = s` (save
-`rng.state` to resume mid-sequence); Unity `new Unity.Mathematics.Random(seed)` (a non-zero
-`uint`) or `new System.Random(seed)`. Avoid `UnityEngine.Random.InitState` for generation: it
-seeds the one global generator every other script also draws from. Derive child seeds per
-system (layout, loot, decoration) so adding a decoration roll does not reshuffle the layout.
+Engine equivalents: Godot 4.7 `var rng := RandomNumberGenerator.new(); rng.seed = s` (to resume
+mid-sequence save `rng.state`, as text in JSON, and on load set `seed` first, then `state`);
+Unity `new Unity.Mathematics.Random(seed)` (a non-zero `uint`) or `new System.Random(seed)`.
+Avoid `UnityEngine.Random.InitState` for generation: it seeds the one global generator every
+other script also draws from. Derive child seeds per system (layout, loot, decoration) so adding
+a decoration roll does not reshuffle the layout.
 
 ### 2. A PRNG whose sequence you own
 
@@ -89,7 +90,9 @@ assert [rng.next_u64() for _ in range(3)] == [
 
 Use it when seeds must survive engine, runtime or library updates (daily challenges, seed-only
 saves, cross-platform shared seeds). Port the same arithmetic to C# with `ulong` or to GDScript
-with care: GDScript `int` is a signed 64-bit value, so mask shifts and compare as unsigned.
+with care: GDScript `int` is a signed 64-bit value, so mask shifts and compare as unsigned. Hex
+literals above 2^63 - 1 are clamped with an error, so subtract 2^64 from these constants
+(`0x9E3779B97F4A7C15` becomes `-0x61C8864680B583EB`).
 
 ### 3. Weighted drop table
 
@@ -154,8 +157,8 @@ lines.
 3. If seeds are shared or saved, pin the first outputs of the PRNG in a test (Pattern 2).
 4. For engine-side generators, port the sweep to a headless test (Godot: follow
    `godot-gdscript-headless-testing`) and print the same report.
-5. Ask the user to play a handful of named seeds and report any map that felt broken, samey or
-   unfair, with its seed, so you can replay it.
+5. Play a few named seeds, including one unseen during tuning. Compare routes, choices
+   and difficulty. Save any broken or repetitive map’s seed so it can be replayed.
 
 ## Gotchas
 

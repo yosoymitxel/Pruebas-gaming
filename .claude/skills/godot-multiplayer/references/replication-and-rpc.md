@@ -1,4 +1,4 @@
-# Replication & RPC reference (Godot 4.7)
+# Replication & RPC reference (Godot 4.x)
 
 Depth companion to `godot-multiplayer`.
 
@@ -62,7 +62,8 @@ Replicates chosen properties from the authority to other peers each network tick
 - Add it as a child of the node to sync. Add property paths (e.g. `.:position`,
   `.:velocity`, `Sprite2D:modulate`, relative to `root_path`) in the editor's
   **Replication** panel, or in code with `SceneReplicationConfig.add_property()` and
-  assign the config to `replication_config`.
+  assign the config to `replication_config` in the parent's `_enter_tree()` (in `_ready()` it
+  is too late for spawned copies).
 - Per property: **Spawn** (sent once when the node is spawned) and a **Replicate** mode:
   *Always* (unreliable, every `replication_interval`), *On Change* (reliable, checked every
   `delta_interval` and sent only when the value changed) or *Never*. In code use
@@ -80,8 +81,19 @@ Replicates chosen properties from the authority to other peers each network tick
   sync.update_visibility()
   ```
 
-Only the authority's values are sent; remote peers receive read-only updates. Combine with
-per-node authority so each player's synchronizer pushes that player's state.
+Only the synchronizer's own authority sends. Other peers receive its values, and what they
+write locally is never sent. A synchronizer owned by the wrong peer prints no error (every
+peer agrees on the owner), so the values just flow the wrong way.
+`set_multiplayer_authority(id)` is recursive by default, so giving a player its
+avatar also gives it every synchronizer under that avatar. Split by owner, all in the
+avatar's `_enter_tree()`:
+
+- the player's synchronizer: what that player controls (position, or only its input when
+  the server moves the avatar, as in Godot's Scene Replication article);
+- a server synchronizer, handed back with `$ServerSync.set_multiplayer_authority(1)` after the
+  avatar's own `set_multiplayer_authority(id)` call: health, score, ammo and anything else
+  the server decides. Its Spawn properties are in the spawn packet, so late joiners start with
+  the server's values.
 
 ## SceneMultiplayer authentication
 

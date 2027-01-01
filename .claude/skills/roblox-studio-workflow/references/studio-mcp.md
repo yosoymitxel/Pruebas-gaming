@@ -15,9 +15,15 @@ trust the client.
   `roblox-get-started` skill, which installs and connects Studio. Hand setup, sign-in, and "tools
   missing" problems to it when it is installed; otherwise give the user the manual steps above.
 - Every call takes a `studio_id`. Call `list_roblox_studios` first and pick the place by name and
-  place ID; an empty list means Studio is closed, no place is open, or the setting is off.
+  place ID; an empty list means Studio is closed, no place is open, or the setting is off. If
+  several places are open and the request doesn't say which, ask before changing anything.
 - Connected clients can read and change every open place. Ask the user to save or publish a
   version before large edits; not every change can be undone from Studio.
+- External clients act under per-game **MCP Permissions** that only the user can change (**MCP** at
+  Studio's bottom-right → **MCP Permissions**, or Assistant → … → Settings). They need a place from
+  a published game and gate `open_cloud_invoke` scopes, upload folders, DataStore/MemoryStore calls
+  from `execute_luau` (**Save & load data**) and HTTP requests. When a call is refused, name the
+  missing permission and ask the user; never work around it.
 
 ## Ladder step to tool
 
@@ -64,5 +70,6 @@ work and keep this repo's skills for what to build and what to cover.
 ## Sources
 
 - `https://create.roblox.com/docs/studio/mcp`
+- `https://create.roblox.com/docs/studio/mcp-open-cloud`
 - `https://create.roblox.com/docs/assistant/skills`
 - `https://github.com/Roblox/roblox-studio-agent-plugin`
